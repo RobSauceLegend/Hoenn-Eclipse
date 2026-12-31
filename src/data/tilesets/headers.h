@@ -51,6 +51,16 @@ const struct Tileset gTileset_Petalburg =
     .metatileAttributes = gMetatileAttributes_Petalburg,
     .callback = InitTilesetAnim_Petalburg,
 };
+const struct Tileset gTileset_Canopy =
+{
+    .isCompressed = TRUE,
+    .isSecondary = TRUE,
+    .tiles = gTilesetTiles_Canopy,
+    .palettes = gTilesetPalettes_Canopy,
+    .metatiles = gMetatiles_Canopy,
+    .metatileAttributes = gMetatileAttributes_Canopy,
+    .callback = InitTilesetAnim_Canopy,
+};
 
 const struct Tileset gTileset_Rustboro =
 {

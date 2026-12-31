@@ -739,6 +739,32 @@ void InitTilesetAnim_Petalburg(void)
     sSecondaryTilesetAnimCallback = TilesetAnim_Littleroot;
 }
 
+// 32 sixteen-tile pond frames, followed by two 32-tile lab window banks.
+static const u16 sCanopyFrames[] = INCGFX_U16("data/tilesets/secondary/canopy/light.png", ".4bpp");
+
+static void TilesetAnim_Canopy(u16 timer)
+{
+    TilesetAnim_Littleroot(timer);
+    if (timer % 8 == 3)
+    {
+        u32 offset = (timer / 8 % 32) * 16;
+        AppendTilesetAnimToBuffer(sCanopyFrames + offset * TILE_SIZE_4BPP / sizeof(u16),
+                                  (u16 *)(BG_VRAM + TILE_OFFSET_4BPP(885)), 16 * TILE_SIZE_4BPP);
+    }
+    else if (timer % 32 == 5)
+    {
+        u32 offset = (gTimeOfDay == TIME_EVENING || gTimeOfDay == TIME_NIGHT) ? 544 : 512;
+        AppendTilesetAnimToBuffer(sCanopyFrames + offset * TILE_SIZE_4BPP / sizeof(u16),
+                                  (u16 *)(BG_VRAM + TILE_OFFSET_4BPP(513)), 29 * TILE_SIZE_4BPP);
+    }
+}
+
+void InitTilesetAnim_Canopy(void)
+{
+    InitTilesetAnim_Petalburg();
+    sSecondaryTilesetAnimCallback = TilesetAnim_Canopy;
+}
+
 void InitTilesetAnim_Rustboro(void)
 {
     sSecondaryTilesetAnimCounter = 0;
