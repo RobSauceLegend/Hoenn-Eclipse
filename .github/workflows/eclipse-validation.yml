@@ -1,0 +1,65 @@
+name: Eclipse development validation
+
+on:
+  push:
+    branches:
+      - development
+      - 'eclipse/nightly-*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eclipse-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GAME_VERSION: EMERALD
+  GAME_REVISION: 0
+  GAME_LANGUAGE: ENGLISH
+  COMPARE: 0
+  UNUSED_ERROR: 1
+  DEPRECATED_ERROR: 1
+  JOBS: 2
+
+jobs:
+  validate:
+    name: Build, boot smoke test and engine tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils-arm-none-eabi gcc-arm-none-eabi libnewlib-arm-none-eabi libpng-dev python3
+          arm-none-eabi-gcc --version
+      - name: Build and verify first frame wait
+        run: |
+          set -euo pipefail
+          bash dev_scripts/build_emerald.sh
+          test -s pokeemerald.gba
+          python3 - <<'PY'
+          import hashlib, os, pathlib
+          rom = pathlib.Path("pokeemerald.gba").read_bytes()
+          assert 0xC0 <= len(rom) <= 32 * 1024 * 1024, "Invalid ROM size"
+          assert rom[0xB2] == 0x96, "Invalid fixed header byte"
+          assert rom[0xBD] == (-sum(rom[0xA0:0xBD]) - 0x19) & 255, "Invalid header checksum"
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(f"### Build and first-frame smoke test passed\n\nCommit: `{os.environ['GITHUB_SHA']}`\n\nSize: {len(rom):,} bytes\n\nSHA-256: `{hashlib.sha256(rom).hexdigest()}`\n\n")
+          PY
+      - name: Run engine test suite
+        env:
+          TEST: 1
+        run: make -j"$JOBS" -O check
+      - name: Record validation result
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          printf '\n### Validation result: %s\n\nCommit: `%s`\n\n' "$JOB_STATUS" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "A boot smoke test is not a full gameplay or graphical playtest. Compiled game content is not uploaded." >> "$GITHUB_STEP_SUMMARY"
