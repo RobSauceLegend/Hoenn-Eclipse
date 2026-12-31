@@ -1,0 +1,65 @@
+name: Eclipse Porymap check
+on:
+  push:
+    branches: [development, 'eclipse/nightly-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Prepare Porymap and Qt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qt6-base-dev qt6-declarative-dev qt6-charts-dev
+          mkdir "$RUNNER_TEMP/porymap"
+          cd "$RUNNER_TEMP/porymap"
+          git init -q
+          git fetch --depth=1 https://github.com/huderlem/porymap.git 26b919d7ff4b54152de010abd5bf344af2ebe116
+          git checkout --detach FETCH_HEAD
+      - name: Build a temporary offscreen entry point for Porymap
+        run: |
+          cd "$RUNNER_TEMP/porymap"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("src/mainwindow.cpp")
+          s = p.read_text()
+          i = s.index("void MainWindow::initialize() {")
+          j = s.index("MainWindow::~MainWindow()", i)
+          p.write_text(s[:i] + r"""
+          void MainWindow::initialize() {
+              this->initWindow();
+              if (!openProject(qEnvironmentVariable("GITHUB_WORKSPACE"), true)) std::exit(2);
+              for (const auto &name : QCoreApplication::arguments().mid(1)) {
+                  if (!setMap(name) || !editor->layout) std::exit(3);
+                  auto image = editor->layout->render(true);
+                  if (image.isNull() || image.width() != editor->layout->getWidth()*16 ||
+                      image.height() != editor->layout->getHeight()*16) std::exit(4);
+                  qInfo() << "Rendered" << name << image.size();
+              }
+              std::exit(0);
+          }
+          """ + s[j:])
+          PY
+          qmake6 porymap.pro CONFIG+=release
+          make -j2
+      - name: Open project and render selected maps in memory
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          test -f porymap.project.cfg || echo base_game_version=pokeemerald > porymap.project.cfg
+          maps=(LittlerootTown)
+          if git rev-parse --verify HEAD^ >/dev/null 2>&1; then
+            while read -r name; do
+              if [[ -f "data/maps/$name/map.json" && "$name" != LittlerootTown ]]; then
+                maps+=("$name")
+              fi
+            done < <(git diff --name-only --diff-filter=AM HEAD^ HEAD | sed -nE 's@^data/(maps|layouts)/([A-Za-z0-9_]+)/.*@\2@p' | sort -u)
+          fi
+          timeout 180 "$RUNNER_TEMP/porymap/porymap" "${maps[@]}"
