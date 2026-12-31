@@ -11,6 +11,7 @@
 #include "rotating_gate.h"
 #include "sprite.h"
 #include "text.h"
+#include "tilesets.h"
 
 //EWRAM_DATA bool8 gUnusedBikeCameraAheadPanback = FALSE;   //  Old EWRAM variable that was never set to anything other than false
 
@@ -412,9 +413,15 @@ void CameraUpdateNoObjectRefresh(void)
 
     if (deltaX != 0 || deltaY != 0)
     {
+        const struct Tileset *previous = gMapHeader.mapLayout->secondaryTileset;
         CameraMove(deltaX, deltaY);
         AddCameraTileOffset(&sFieldCameraOffset, deltaX * 2, deltaY * 2);
-        RedrawMapSlicesForCameraUpdate(&sFieldCameraOffset, deltaX * 2, deltaY * 2);
+        // A Canopy bank swap invalidates the cached tile indices on both sides.
+        if (previous != gMapHeader.mapLayout->secondaryTileset
+            && (previous == &gTileset_Canopy || gMapHeader.mapLayout->secondaryTileset == &gTileset_Canopy))
+            DrawWholeMapView();
+        else
+            RedrawMapSlicesForCameraUpdate(&sFieldCameraOffset, deltaX * 2, deltaY * 2);
     }
 
     AddCameraPixelOffset(&sFieldCameraOffset, movementSpeedX, movementSpeedY);
@@ -475,12 +482,18 @@ void CameraUpdate(void)
 
     if (deltaX != 0 || deltaY != 0)
     {
+        const struct Tileset *previous = gMapHeader.mapLayout->secondaryTileset;
         bool8 crossedConnection = CameraMove(deltaX, deltaY);
         UpdateObjectEventsForCameraUpdate(deltaX, deltaY);
         RotatingGatePuzzleCameraUpdate(deltaX, deltaY);
         SetBerryTreesSeen();
         AddCameraTileOffset(&sFieldCameraOffset, deltaX * 2, deltaY * 2);
-        RedrawMapSlicesForCameraUpdate(&sFieldCameraOffset, deltaX * 2, deltaY * 2);
+        // A Canopy bank swap invalidates the cached tile indices on both sides.
+        if (previous != gMapHeader.mapLayout->secondaryTileset
+            && (previous == &gTileset_Canopy || gMapHeader.mapLayout->secondaryTileset == &gTileset_Canopy))
+            DrawWholeMapView();
+        else
+            RedrawMapSlicesForCameraUpdate(&sFieldCameraOffset, deltaX * 2, deltaY * 2);
         if (crossedConnection)
             TryDespawnOWEsCrossingMapConnection();
     }

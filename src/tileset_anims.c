@@ -739,12 +739,22 @@ void InitTilesetAnim_Petalburg(void)
     sSecondaryTilesetAnimCallback = TilesetAnim_Littleroot;
 }
 
-// 32 sixteen-tile pond frames, followed by two 32-tile lab window banks.
+// 32 sixteen-tile pond frames, two 32-tile lab banks and two 16-tile cottage banks.
 static const u16 sCanopyFrames[] = INCGFX_U16("data/tilesets/secondary/canopy/light.png", ".4bpp");
 
 static void TilesetAnim_Canopy(u16 timer)
 {
-    TilesetAnim_Littleroot(timer);
+    // The village uses its own cottage glass in place of the shared windows.
+    if (timer % 32 == 7)
+    {
+        u32 offset = (gTimeOfDay == TIME_EVENING || gTimeOfDay == TIME_NIGHT) ? 592 : 576;
+        AppendTilesetAnimToBuffer(sCanopyFrames + offset * TILE_SIZE_4BPP / sizeof(u16),
+                                  (u16 *)(BG_VRAM + TILE_OFFSET_4BPP(950)), 2 * TILE_SIZE_4BPP);
+    }
+    else
+    {
+        TilesetAnim_Littleroot(timer);
+    }
     if (timer % 8 == 3)
     {
         u32 offset = (timer / 8 % 32) * 16;
