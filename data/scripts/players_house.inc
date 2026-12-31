@@ -671,3 +671,23 @@ PlayersHouse_1F_Movement_PlayerApproachTVForLatiFemale:
 EventScript_RunningShoesManual::
 	msgbox PlayersHouse_1F_Text_RunningShoesManual, MSGBOX_SIGN
 	end
+
+Hearth_EventScript_Wardrobe::
+	lockall
+Hearth_WardrobePrompt:
+	msgbox Hearth_Text_Outfit, MSGBOX_YESNO
+	goto_if_eq VAR_RESULT, NO, Hearth_WardrobeDone
+	closemessage
+	special HearthChangeOutfit
+	playse SE_SELECT
+	delay 35
+	goto Hearth_WardrobePrompt
+
+Hearth_WardrobeDone:
+	closemessage
+	releaseall
+	end
+
+Hearth_Text_Outfit:
+	.string "Try the next outfit color?\n"
+	.string "Choose NO to keep this one.$"

@@ -675,6 +675,30 @@ static void QueueAnimTiles_General_Waterfall(u16 timer)
     AppendTilesetAnimToBuffer(gTilesetAnims_General_Waterfall[i], (u16 *)(BG_VRAM + TILE_OFFSET_4BPP(496)), 6 * TILE_SIZE_4BPP);
 }
 
+// The house bank ends before the door animation slots at 1008.
+// Each frame holds the hearth, monitor, daylight and moonlit panes.
+static const u16 sHearthFrames[] = INCGFX_U16("data/tilesets/secondary/brendans_mays_house/hearth.png", ".4bpp");
+
+static void TilesetAnim_Hearth(u16 timer)
+{
+    if (timer % 8 == 4)
+    {
+        u32 offset = ((timer / 8) % 16) * 16;
+        u32 pane = (gTimeOfDay == TIME_NIGHT || gTimeOfDay == TIME_EVENING) ? 12 : 8;
+        AppendTilesetAnimToBuffer(sHearthFrames + offset * TILE_SIZE_4BPP / sizeof(u16),
+                                  (u16 *)(BG_VRAM + TILE_OFFSET_4BPP(992)), 8 * TILE_SIZE_4BPP);
+        AppendTilesetAnimToBuffer(sHearthFrames + (offset + pane) * TILE_SIZE_4BPP / sizeof(u16),
+                                  (u16 *)(BG_VRAM + TILE_OFFSET_4BPP(1000)), 4 * TILE_SIZE_4BPP);
+    }
+}
+
+void InitTilesetAnim_Hearth(void)
+{
+    sSecondaryTilesetAnimCounter = 0;
+    sSecondaryTilesetAnimCounterMax = 128;
+    sSecondaryTilesetAnimCallback = TilesetAnim_Hearth;
+}
+
 // Slots 928-960 belong exclusively to Littleroot in the Petalburg bank.
 // Keep these in sync with littleroot.png and away from door slots 1008-1023.
 enum

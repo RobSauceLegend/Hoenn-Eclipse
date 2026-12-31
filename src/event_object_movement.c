@@ -9,6 +9,7 @@
 #include "decoration.h"
 #include "decompress.h"
 #include "event_data.h"
+#include "constants/vars.h"
 #include "event_object_movement.h"
 #include "event_scripts.h"
 #include "faraway_island.h"
@@ -3080,6 +3081,36 @@ static void SetPlayerAvatarObjectEventIdAndObjectId(u8 objectEventId, u8 spriteI
 }
 
 // Update sprite's palette, freeing old palette if necessary
+// Keep the original 16-colour sprite layout. Slots 10-13 are fabric and trim.
+static void ApplyHearthOutfit(u16 tag, u8 slot)
+{
+    static const u16 accents[][4] =
+    {
+        {RGB(9, 17, 31), RGB(5, 9, 21), RGB(29, 31, 31), RGB(14, 23, 29)},
+        {RGB(28, 8, 12), RGB(16, 4, 9), RGB(31, 25, 10), RGB(21, 11, 3)},
+        {RGB(18, 12, 27), RGB(9, 6, 17), RGB(13, 30, 25), RGB(4, 19, 17)},
+    };
+    if (slot >= 16 || (tag != OBJ_EVENT_PAL_TAG_BRENDAN && tag != OBJ_EVENT_PAL_TAG_MAY))
+        return;
+    if (tag != (gSaveBlock2Ptr->playerGender == FEMALE ? OBJ_EVENT_PAL_TAG_MAY : OBJ_EVENT_PAL_TAG_BRENDAN))
+        return;
+
+    u16 style = VarGet(VAR_HEARTH_OUTFIT);
+    if (style > 0 && style <= ARRAY_COUNT(accents))
+        LoadPalette(accents[style - 1], OBJ_PLTT_ID(slot) + 10, sizeof(accents[0]));
+}
+
+void HearthChangeOutfit(void)
+{
+    u16 tag = gSaveBlock2Ptr->playerGender == FEMALE ? OBJ_EVENT_PAL_TAG_MAY : OBJ_EVENT_PAL_TAG_BRENDAN;
+    u8 slot = IndexOfSpritePaletteTag(tag);
+    if (slot >= 16)
+        return;
+    VarSet(VAR_HEARTH_OUTFIT, (VarGet(VAR_HEARTH_OUTFIT) + 1) % 4);
+    PatchObjectPalette(tag, slot);
+    UpdateSpritePaletteWithWeather(slot, FALSE);
+}
+
 static u8 UpdateSpritePalette(const struct SpritePalette *spritePalette, struct Sprite *sprite)
 {
     // Free palette if otherwise unused
@@ -3089,6 +3120,7 @@ static u8 UpdateSpritePalette(const struct SpritePalette *spritePalette, struct 
     if (IndexOfSpritePaletteTag(spritePalette->tag) == 0xFF)
     {
         sprite->oam.paletteNum = LoadSpritePalette(spritePalette);
+        ApplyHearthOutfit(spritePalette->tag, sprite->oam.paletteNum);
         UpdateSpritePaletteWithWeather(sprite->oam.paletteNum, FALSE);
     }
     else
@@ -3354,6 +3386,7 @@ static u8 LoadSpritePaletteIfTagExists(const struct SpritePalette *spritePalette
     if (paletteNum != 0xFF) // don't load twice; return
         return paletteNum;
     paletteNum = LoadSpritePalette(spritePalette);
+    ApplyHearthOutfit(spritePalette->tag, paletteNum);
     if (paletteNum != 0xFF)
         UpdateSpritePaletteWithWeather(paletteNum, FALSE);
     return paletteNum;
@@ -3365,6 +3398,7 @@ void PatchObjectPalette(u16 paletteTag, u8 paletteSlot)
     u8 paletteIndex = FindObjectEventPaletteIndexByTag(paletteTag);
 
     LoadPalette(sObjectEventSpritePalettes[paletteIndex].data, OBJ_PLTT_ID(paletteSlot), PLTT_SIZE_4BPP);
+    ApplyHearthOutfit(paletteTag, paletteSlot);
 }
 
 void PatchObjectPaletteRange(const u16 *paletteTags, u8 minSlot, u8 maxSlot)
