@@ -6,6 +6,8 @@
 #include "task.h"
 #include "battle_transition.h"
 #include "fieldmap.h"
+#include "overworld.h"
+#include "constants/rtc.h"
 
 static EWRAM_DATA struct {
     const u16 *src;
@@ -673,11 +675,44 @@ static void QueueAnimTiles_General_Waterfall(u16 timer)
     AppendTilesetAnimToBuffer(gTilesetAnims_General_Waterfall[i], (u16 *)(BG_VRAM + TILE_OFFSET_4BPP(496)), 6 * TILE_SIZE_4BPP);
 }
 
+// Slots 928-960 belong exclusively to Littleroot in the Petalburg bank.
+// Keep these in sync with littleroot.png and away from door slots 1008-1023.
+enum
+{
+    LITTLEROOT_FIRST_TILE = 928,
+    LITTLEROOT_MOTION_TILES = 22,
+    LITTLEROOT_FRAMES = 32,
+    LITTLEROOT_WINDOW_TILES = 11,
+};
+
+static const u16 sLittlerootFrames[] = INCGFX_U16("data/tilesets/secondary/petalburg/littleroot.png", ".4bpp");
+
+static void TilesetAnim_Littleroot(u16 timer)
+{
+    // Stagger both transfers away from the primary water animation.
+    if (timer % 8 == 6)
+    {
+        u32 frame = (timer / 8) % LITTLEROOT_FRAMES;
+        AppendTilesetAnimToBuffer(sLittlerootFrames + frame * LITTLEROOT_MOTION_TILES * TILE_SIZE_4BPP / sizeof(u16),
+                                  (u16 *)(BG_VRAM + TILE_OFFSET_4BPP(LITTLEROOT_FIRST_TILE)),
+                                  LITTLEROOT_MOTION_TILES * TILE_SIZE_4BPP);
+    }
+    else if (timer % 32 == 7)
+    {
+        u32 offset = LITTLEROOT_FRAMES * LITTLEROOT_MOTION_TILES;
+        if (gTimeOfDay == TIME_EVENING || gTimeOfDay == TIME_NIGHT)
+            offset += LITTLEROOT_WINDOW_TILES;
+        AppendTilesetAnimToBuffer(sLittlerootFrames + offset * TILE_SIZE_4BPP / sizeof(u16),
+                                  (u16 *)(BG_VRAM + TILE_OFFSET_4BPP(LITTLEROOT_FIRST_TILE + LITTLEROOT_MOTION_TILES)),
+                                  LITTLEROOT_WINDOW_TILES * TILE_SIZE_4BPP);
+    }
+}
+
 void InitTilesetAnim_Petalburg(void)
 {
     sSecondaryTilesetAnimCounter = 0;
     sSecondaryTilesetAnimCounterMax = sPrimaryTilesetAnimCounterMax;
-    sSecondaryTilesetAnimCallback = NULL;
+    sSecondaryTilesetAnimCallback = TilesetAnim_Littleroot;
 }
 
 void InitTilesetAnim_Rustboro(void)
