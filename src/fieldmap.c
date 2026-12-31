@@ -54,6 +54,17 @@ static inline u16 GetBorderBlockAt(int x, int y)
 {
     const struct MapLayout *mapLayout = gMapHeader.mapLayout;
 
+    // Keep the larger forest repeat aligned to the edges of the village.
+    if (gMapHeader.mapLayoutId == LAYOUT_LITTLEROOT_TOWN)
+    {
+        static const u16 forest[] = INCBIN_U16("data/layouts/LittlerootTown/forest.bin");
+        u32 col = x + 12 - MAP_OFFSET;
+        u32 row = y + 8 - MAP_OFFSET;
+        if (x >= MAP_OFFSET + mapLayout->width)
+            col -= mapLayout->width;
+        return forest[(row % 4) * 6 + col % 6] | MAPGRID_IMPASSABLE;
+    }
+
     if (mapLayout->isFrlg)
     {
         s32 xprime;
